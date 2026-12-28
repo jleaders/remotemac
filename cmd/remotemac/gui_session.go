@@ -1305,6 +1305,18 @@ func (v *sessionView) installInput() {
 		v.onKey(keys, keyval, keycode, state, false)
 	})
 	v.screen.AddController(keys)
+
+	// The mouse back and forward buttons arrive as keys (see isSideButton), and
+	// the navigation view pops on them, which would end the session. Claim
+	// them in the capture phase, before the navigation view's bubble-phase
+	// shortcut sees them, whatever widget in the page has focus. They are not
+	// forwarded: the Mac never gets side buttons (see buttonBit).
+	side := gtk.NewEventControllerKey()
+	side.SetPropagationPhase(gtk.PhaseCapture)
+	side.ConnectKeyPressed(func(keyval, _ uint, _ gdk.ModifierType) bool {
+		return isSideButton(uint32(keyval))
+	})
+	v.page.AddController(side)
 	v.im.ConnectCommit(v.onText)
 
 	motion := gtk.NewEventControllerMotion()

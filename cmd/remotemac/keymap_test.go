@@ -237,6 +237,16 @@ func TestEvdevMapsToHID(t *testing.T) {
 	}
 }
 
+func TestIsSideButton(t *testing.T) {
+	if !isSideButton(0x1008ff26) || !isSideButton(0x1008ff27) {
+		t.Fatal("XF86Back and XF86Forward are the mouse back and forward buttons")
+	}
+	// BackSpace is the ordinary 0xff08 key, not the mouse button.
+	if isSideButton(keysymBackSpace) || isSideButton(keysymEscape) || isSideButton('a') {
+		t.Fatal("ordinary keys are not mouse side buttons")
+	}
+}
+
 func TestEveryEvdevKeyReachesAMacKey(t *testing.T) {
 	for evdev, hid := range evdevToHID {
 		if _, found := lookupScancode(hid, rfb.KeyboardANSI); !found {
