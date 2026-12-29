@@ -247,6 +247,16 @@ func TestIsSideButton(t *testing.T) {
 	}
 }
 
+func TestIsSideButtonNumber(t *testing.T) {
+	if !isSideButtonNumber(buttonMouseBack) || !isSideButtonNumber(buttonMouseForward) {
+		t.Fatal("buttons 8 and 9 are the mouse back and forward buttons")
+	}
+	// The three buttons a Mac does get are not side buttons.
+	if isSideButtonNumber(1) || isSideButtonNumber(2) || isSideButtonNumber(3) {
+		t.Fatal("left, middle and right are not mouse side buttons")
+	}
+}
+
 func TestEveryEvdevKeyReachesAMacKey(t *testing.T) {
 	for evdev, hid := range evdevToHID {
 		if _, found := lookupScancode(hid, rfb.KeyboardANSI); !found {

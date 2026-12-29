@@ -277,6 +277,20 @@ func isSideButton(keyval uint32) bool {
 	return keyval == keysymMouseBack || keyval == keysymMouseForward
 }
 
+// The pointer button numbers of the mouse back and forward buttons. X11 also
+// reports them as the keys above; other display servers report only these, so
+// a live session has to swallow both forms.
+const (
+	buttonMouseBack    = 8
+	buttonMouseForward = 9
+)
+
+// isSideButtonNumber reports whether a pointer button number is the mouse back
+// or forward button, which the navigation view pops on.
+func isSideButtonNumber(button uint) bool {
+	return button == buttonMouseBack || button == buttonMouseForward
+}
+
 // Command key choices of the preferences.
 const (
 	commandKeySuper = "super"

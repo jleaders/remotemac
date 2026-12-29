@@ -23,9 +23,11 @@ sleep 1
 import -window root /tmp/session.png
 grep -q 'keysym=0x68' /tmp/mock.log || { echo "the key h did not arrive"; cat /tmp/mock.log; exit 1; }
 grep -q 'buttons=0x1' /tmp/mock.log || { echo "the click did not arrive"; cat /tmp/mock.log; exit 1; }
-# The mouse back and forward buttons arrive as keys (keycodes 166 and 167),
-# which the navigation view pops on. They must not end the session.
+# The mouse back and forward buttons reach the session as keys (keycodes 166
+# and 167) on X11 and as button 8 and 9 presses elsewhere, and the navigation
+# view pops on both. They must not end the session.
 xdotool key 166 167
+xdotool click 8 click 9
 sleep 1
 xdotool type --delay 80 ok
 sleep 1
