@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"os"
+	"sync"
 
 	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb/mvs"
@@ -99,6 +101,7 @@ func mvsFits(payload []byte, x, y, width, height int, framebuffer *bgra.Image) b
 // decodeMVS decodes in arrival order. Once a rectangle waits for a resize,
 // every later MVS rectangle waits behind it.
 func (d *decoders) decodeMVS(payload []byte, x, y, width, height int, framebuffer *bgra.Image) error {
+	recordMVS(framebuffer, x, y, width, height, payload)
 	if d.mvs == nil {
 		d.resetMVS(framebuffer.Width, framebuffer.Height)
 	}
@@ -592,5 +595,56 @@ func blitPixelsWithAlpha(framebuffer *bgra.Image, x, y, width, height int, data 
 		sourceOffset := ((clippedY-y+line)*width + clippedX - x) * 4
 		targetOffset := (clippedY+line)*framebuffer.Stride + clippedX*4
 		copy(framebuffer.Pix[targetOffset:targetOffset+clippedWidth*4], data[sourceOffset:sourceOffset+clippedWidth*4])
+	}
+}
+
+// Debug capture for bisecting MVS decode bugs: when REMOTEMAC_MVS_DUMP names
+// a file, every MVS rectangle is appended in arrival order as a big-endian
+// record (payload length, x, y, width, height, payload), preceded by a
+// header with the framebuffer size. The replay test reads it back offline.
+var (
+	dumpMu   sync.Mutex
+	dumpFile *os.File
+	dumpDead bool
+)
+
+func recordMVS(framebuffer *bgra.Image, x, y, width, height int, payload []byte) {
+	path := os.Getenv("REMOTEMAC_MVS_DUMP")
+	if path == "" {
+		return
+	}
+	dumpMu.Lock()
+	defer dumpMu.Unlock()
+	if dumpDead {
+		return
+	}
+	if dumpFile == nil {
+		file, err := os.Create(path)
+		if err != nil {
+			dumpDead = true
+			return
+		}
+		dumpFile = file
+		var header [20]byte
+		copy(header[:12], "MVS-DUMP v1\n")
+		binary.BigEndian.PutUint32(header[12:16], uint32(framebuffer.Width))
+		binary.BigEndian.PutUint32(header[16:20], uint32(framebuffer.Height))
+		if _, err := file.Write(header[:]); err != nil {
+			dumpDead = true
+			return
+		}
+	}
+	var record [12]byte
+	binary.BigEndian.PutUint32(record[0:4], uint32(len(payload)))
+	binary.BigEndian.PutUint16(record[4:6], uint16(x))
+	binary.BigEndian.PutUint16(record[6:8], uint16(y))
+	binary.BigEndian.PutUint16(record[8:10], uint16(width))
+	binary.BigEndian.PutUint16(record[10:12], uint16(height))
+	if _, err := dumpFile.Write(record[:]); err != nil {
+		dumpDead = true
+		return
+	}
+	if _, err := dumpFile.Write(payload); err != nil {
+		dumpDead = true
 	}
 }
